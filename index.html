@@ -62,6 +62,23 @@ function leave(s){
  const t=(s.outT||{})[day]||clock();send(s,s.name+' left Vidya Vatika at '+t+' on '+day+'. Classes are over.');
  st(s.id).update({['outT.'+day]:t}).catch(fail);
 }
+let report=[],bad=[],busy=false;
+async function addMany(text,fee){
+ if(busy)return;busy=true;bad=[];
+ for(const line of text.split('\n').filter(x=>x.trim())){
+  const [name,cls,phone,user]=line.split(',').map(x=>(x||'').trim());
+  if(!name||!/^[a-z0-9]+$/.test(user||'')){bad.push(line+' (check the line)');continue}
+  if(S.some(x=>x.user===user)){bad.push(user+' (already added)');continue}
+  const pw=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
+  try{
+   say('Adding '+name+'…');
+   const r=await maker.createUserWithEmailAndPassword(user+DOMAIN,pw);
+   await st(r.user.uid).set({name,cls,phone,fee,user});
+   report.push({name,phone,user,pw});await maker.signOut();
+  }catch(e){bad.push(user+': '+e.message)}
+ }
+ busy=false;draw();say('Finished. Send or copy the passwords now; they are shown only this time.');
+}
 function editStudent(s){
  $('v').textContent='';say('');
  const n=inp('Name','text',s.name),c=inp('Class','text',s.cls||''),p=inp('Parent mobile','tel',s.phone||''),f=inp('Monthly fee ₹','number',s.fee);
@@ -135,6 +152,11 @@ function draw(){
  if(tab==='Students'){
   const f=[inp('Name'),inp('Class'),inp('Parent mobile','tel'),inp('Monthly fee ₹','number'),inp('Student ID, e.g. ravi01'),inp('Password (6+)')];
   add(...f,btn('Add student',()=>newStudent(...f),'on'));
+  const many=el('textarea',{rows:6,placeholder:'Name, Class, Mobile, ID  (one student per line)'}),fee=inp('Monthly fee for all ₹','number');
+  add(el('h3',{textContent:'Add many students'}),many,fee,btn('Add all',()=>addMany(many.value,+fee.value||0),'on'));
+  bad.forEach(x=>add(el('p',{textContent:'Not added: '+x})));
+  if(report.length)add(el('h3',{textContent:'New logins'}),el('textarea',{rows:6,readOnly:true,value:report.map(x=>x.name+', '+x.user+', '+x.pw).join('\n')}));
+  report.forEach(x=>add(row(x.name+' · '+x.user+' · '+x.pw,...wa(x,'Vidya Vatika login for '+x.name+'\nID: '+x.user+'\nPassword: '+x.pw+'\nhttps://vidyavatika0.github.io/vidyavatika/'))));
   S.forEach(s=>add(row(s.name+' ('+s.user+')',btn('Edit',()=>editStudent(s)),sure(()=>st(s.id).delete().catch(fail)))));
  }
  if(tab==='Attendance'){
