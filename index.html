@@ -169,7 +169,7 @@ function draw(){
   const paid=s=>(s.fees||{})[month];
   add(el('h3',{textContent:'Collected ₹'+L().reduce((a,s)=>a+(+paid(s)||0),0)+' · Due ₹'+L().reduce((a,s)=>a+(paid(s)===undefined?+s.fee||0:0),0)}));
   L().forEach(s=>{const ok=(s.fees||{})[month]!==undefined;
-   add(row(s.name+' ₹'+s.fee,btn(ok?'Paid':'Due',()=>st(s.id).update({['fees.'+month]:ok?firebase.firestore.FieldValue.delete():s.fee}).catch(fail),ok?'on':'red'),...(ok?wa(s,'Received ₹'+s.fees[month]+' fee for '+s.name+' for '+month+'. Thank you. - Vidya Vatika').map(b=>(b.textContent='Receipt',b)):wa(s,'Hello, the fee of ₹'+s.fee+' for '+s.name+' for '+month+' is due. - Vidya Vatika'))))});
+   add(row(s.name+' ₹'+s.fee,btn(ok?'Paid':'Due',()=>{if(!ok)send(s,'Received ₹'+s.fee+' fee for '+s.name+' for '+month+'. Thank you. - Vidya Vatika');st(s.id).update({['fees.'+month]:ok?firebase.firestore.FieldValue.delete():s.fee}).catch(fail)},ok?'on':'red'),...(ok?wa(s,'Received ₹'+s.fees[month]+' fee for '+s.name+' for '+month+'. Thank you. - Vidya Vatika').map(b=>(b.textContent='Receipt',b)):wa(s,'Hello, the fee of ₹'+s.fee+' for '+s.name+' for '+month+' is due. - Vidya Vatika'))))});
  }
  if(tab==='Notes'||tab==='Dosage'||tab==='Timetable'){
   const t=el('textarea',{rows:4,placeholder:'Write here'});
