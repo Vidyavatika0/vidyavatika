@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hi-Latn">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,7 +17,7 @@ input,textarea{width:100%;margin:3px 0}
 </style>
 </head>
 <body>
-<main><h1>Vidya Vatika</h1><p id="msg"></p><div id="v">Load ho raha hai…</div></main>
+<main><h1>Vidya Vatika</h1><p id="msg"></p><div id="v">Loading…</div></main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -35,11 +35,11 @@ let day=local,month=local.slice(0,7);
 function el(t,p={},...k){const e=Object.assign(document.createElement(t),p);e.append(...k);return e}
 const add=(...x)=>$('v').append(...x);
 const say=t=>$('msg').textContent=t;
-const fail=e=>say('Dikkat: '+e.message);
+const fail=e=>say('Problem: '+e.message);
 const btn=(t,f,c='')=>el('button',{textContent:t,className:c,onclick:f});
 const inp=(ph,type='text',value='')=>el('input',{placeholder:ph,type,value});
 const row=(t,...k)=>el('div',{className:'row'},el('span',{textContent:t}),...k);
-const sure=(f)=>{const b=btn('Hatao',()=>b.textContent==='Pakka?'?f():b.textContent='Pakka?');return b};
+const sure=(f)=>{const b=btn('Delete',()=>b.textContent==='Sure?'?f():b.textContent='Sure?');return b};
 const st=id=>db.collection('students').doc(id);
 
 auth.onAuthStateChanged(u=>{
@@ -57,18 +57,18 @@ function login(){
  $('v').textContent='';
  const i=inp('Student ID'),p=inp('Password','password');
  add(el('h3',{textContent:'Student login'}),i,p,
-  btn('Login',()=>auth.signInWithEmailAndPassword(i.value.trim().toLowerCase()+DOMAIN,p.value).catch(()=>say('ID ya password galat hai.')),'on'),
+  btn('Login',()=>auth.signInWithEmailAndPassword(i.value.trim().toLowerCase()+DOMAIN,p.value).catch(()=>say('Wrong ID or password.')),'on'),
   el('h3',{textContent:'Teacher'}),
-  btn('Google se login',()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(fail)));
+  btn('Sign in with Google',()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(fail)));
 }
 
 async function newStudent(n,c,p,f,id,pw){
  const user=id.value.trim().toLowerCase();
- if(!n.value.trim()||!/^[a-z0-9]+$/.test(user)||pw.value.length<6)return say('Naam, ID (sirf a-z, 0-9) aur 6+ akshar ka password bhariye.');
+ if(!n.value.trim()||!/^[a-z0-9]+$/.test(user)||pw.value.length<6)return say('Enter name, ID (only a-z, 0-9) and a password of 6+ characters.');
  try{
   const r=await maker.createUserWithEmailAndPassword(user+DOMAIN,pw.value);
   await st(r.user.uid).set({name:n.value.trim(),cls:c.value,phone:p.value,fee:+f.value||0,user});
-  await maker.signOut();say(n.value+' jud gaya.');
+  await maker.signOut();say(n.value+' added.');
  }catch(e){fail(e)}
 }
 
@@ -81,42 +81,44 @@ function draw(){
  add(btn('Logout',()=>auth.signOut()));
  if(!teacher){
   const s=S[0];
-  if(!s)return add(el('p',{textContent:'Aapka record nahi mila. Teacher se baat kijiye.'}));
+  if(!s)return add(el('p',{textContent:'Your record was not found. Please talk to your teacher.'}));
   const a=Object.values(s.att||{});
-  add(el('h3',{textContent:s.name}),el('p',{textContent:'Attendance: '+a.filter(x=>x).length+' / '+a.length+' din'}),
-   el('p',{textContent:month+' ki fees: '+((s.fees||{})[month]!==undefined?'Jama':'Baaki ₹'+s.fee)}),el('h3',{textContent:'Test ke marks'}));
+  add(el('h3',{textContent:s.name}),el('p',{textContent:'Attendance: '+a.filter(x=>x).length+' / '+a.length+' days'}),
+   el('p',{textContent:month+' fees: '+((s.fees||{})[month]!==undefined?'Paid':'Due ₹'+s.fee)}),el('h3',{textContent:'Test marks'}));
   Object.values(s.marks||{}).forEach(m=>add(row(m.d+' · '+m.t+': '+m.n+(m.o?' / '+m.o:''))));
-  add(el('h3',{textContent:'Notes aur Vatika Dosage'}));return notes();
+  add(el('h3',{textContent:'Notes and Vatika Dosage'}));return notes();
  }
  ['Students','Attendance','Fees','Notes','Dosage','Marks'].forEach(t=>add(btn(t,()=>{tab=t;say('');draw()},t===tab?'on':'')));
  if(tab==='Students'){
-  const f=[inp('Naam'),inp('Class'),inp('Parent mobile','tel'),inp('Mahine ki fees ₹','number'),inp('Student ID, jaise ravi01'),inp('Password (6+)')];
-  add(...f,btn('Student jodiye',()=>newStudent(...f),'on'));
+  const f=[inp('Name'),inp('Class'),inp('Parent mobile','tel'),inp('Monthly fee ₹','number'),inp('Student ID, e.g. ravi01'),inp('Password (6+)')];
+  add(...f,btn('Add student',()=>newStudent(...f),'on'));
   S.forEach(s=>add(row(s.name+' ('+s.user+')',sure(()=>st(s.id).delete().catch(fail)))));
  }
  if(tab==='Attendance'){
-  const d=inp('Tareekh','date',day);d.onchange=()=>{day=d.value||local;draw()};add(d);
+  const d=inp('Date','date',day);d.onchange=()=>{day=d.value||local;draw()};add(d);
   S.forEach(s=>{const v=(s.att||{})[day],set=x=>st(s.id).update({['att.'+day]:x}).catch(fail);
-   add(row(s.name,btn('Aaya',()=>set(1),v===1?'on':''),btn('Nahi',()=>set(0),v===0?'on':'')))});
+   add(row(s.name,btn('Present',()=>set(1),v===1?'on':''),btn('Absent',()=>set(0),v===0?'on':'')))});
  }
  if(tab==='Fees'){
-  const m=inp('Mahina','month',month);m.onchange=()=>{month=m.value||local.slice(0,7);draw()};add(m);
+  const m=inp('Month','month',month);m.onchange=()=>{month=m.value||local.slice(0,7);draw()};add(m);
   S.forEach(s=>{const ok=(s.fees||{})[month]!==undefined;
-   add(row(s.name+' ₹'+s.fee,btn(ok?'Jama':'Baaki',()=>st(s.id).update({['fees.'+month]:ok?firebase.firestore.FieldValue.delete():s.fee}).catch(fail),ok?'on':'')))});
+   add(row(s.name+' ₹'+s.fee,btn(ok?'Paid':'Due',()=>st(s.id).update({['fees.'+month]:ok?firebase.firestore.FieldValue.delete():s.fee}).catch(fail),ok?'on':'')))});
  }
  if(tab==='Notes'||tab==='Dosage'){
-  const t=el('textarea',{rows:4,placeholder:'Yahan likhiye'});
-  add(t,btn('Sabko bhejiye',()=>{if(t.value.trim())db.collection('notes').add({t:t.value.trim(),kind:tab,d:local,ts:Date.now()}).catch(fail)},'on'));
+  const t=el('textarea',{rows:4,placeholder:'Write here'});
+  add(t,btn('Send to all',()=>{if(t.value.trim())db.collection('notes').add({t:t.value.trim(),kind:tab,d:local,ts:Date.now()}).catch(fail)},'on'));
   notes(tab);
  }
  if(tab==='Marks'){
-  const t=inp('Test ka naam'),o=inp('Poore number','number'),b=S.map(s=>[s,inp(s.name+' ke number','number')]);
-  add(t,o,...b.map(x=>x[1]),btn('Marks save kijiye',()=>{
-   if(!t.value.trim())return say('Test ka naam likhiye.');
+  const t=inp('Test name'),o=inp('Full marks','number'),b=S.map(s=>[s,inp(s.name+' marks','number')]);
+  add(t,o,...b.map(x=>x[1]),btn('Save marks',()=>{
+   if(!t.value.trim())return say('Enter the test name.');
+   if(b.some(x=>x[1].value!==''&&(+x[1].value<0||(o.value&&+x[1].value>+o.value))))return say('Marks must be between 0 and full marks.');
    const w=db.batch(),k='t'+Date.now();
    b.filter(x=>x[1].value!=='').forEach(([s,i])=>w.update(st(s.id),{['marks.'+k]:{t:t.value.trim(),o:o.value,n:i.value,d:local}}));
-   w.commit().then(()=>say('Marks save ho gaye.'),fail);
+   w.commit().then(()=>say('Marks saved.'),fail);
   },'on'));
+  S.forEach(s=>Object.entries(s.marks||{}).forEach(([k,m])=>add(row(s.name+' · '+m.t+': '+m.n+(m.o?' / '+m.o:''),sure(()=>st(s.id).update({['marks.'+k]:firebase.firestore.FieldValue.delete()}).catch(fail))))));
  }
 }
 </script>
