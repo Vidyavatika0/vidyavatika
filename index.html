@@ -166,6 +166,14 @@ function draw(){
  }
  if(tab==='Fees'){
   const m=inp('Month','month',month);m.onchange=()=>{month=m.value||local.slice(0,7);draw()};add(m);
+  const who=klass?'Class '+klass:'all students',nf=inp('New monthly fee ₹ for '+who,'number');
+  const go=btn('Set fee for '+who,()=>{
+   if(!(+nf.value>0))return say('Enter the fee amount.');
+   if(go.textContent!=='Sure?'){go.textContent='Sure?';return}
+   const w=db.batch();L().forEach(x=>w.update(st(x.id),{fee:+nf.value}));
+   w.commit().then(()=>say('Fee saved for '+who+'.'),fail);
+  });
+  add(nf,go);
   const paid=s=>(s.fees||{})[month];
   add(el('h3',{textContent:'Collected ₹'+L().reduce((a,s)=>a+(+paid(s)||0),0)+' · Due ₹'+L().reduce((a,s)=>a+(paid(s)===undefined?+s.fee||0:0),0)}));
   L().forEach(s=>{const ok=(s.fees||{})[month]!==undefined;
