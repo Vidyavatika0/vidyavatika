@@ -16,7 +16,7 @@ button,input,textarea{font:inherit;box-sizing:border-box;background:#fff;color:#
 input,textarea{width:100%;margin:3px 0}
 .on{background:#1f6b3a;color:#fff}
 button.red{background:#c62828;color:#fff}
-.row{display:flex;align-items:center;gap:6px;border-bottom:1px solid #cbd9c4;padding:8px 0}
+.row{flex-wrap:wrap;display:flex;align-items:center;gap:6px;border-bottom:1px solid #cbd9c4;padding:8px 0}
 .row span{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
 </head>
@@ -46,6 +46,18 @@ const row=(t,...k)=>el('div',{className:'row'},el('span',{textContent:t}),...k);
 const sure=(f)=>{const b=btn('Delete',()=>b.textContent==='Sure?'?f():b.textContent='Sure?');return b};
 const st=id=>db.collection('students').doc(id);
 const wa=(s,text)=>{const p=String(s.phone||'').replace(/\D/g,'').slice(-10);return p.length===10?[el('button',{textContent:'WhatsApp',onclick:()=>window.open('https://wa.me/91'+p+'?text='+encodeURIComponent(text),'_blank')})]:[]};
+const send=(s,text)=>{const p=String(s.phone||'').replace(/\D/g,'').slice(-10);if(p.length===10)window.open('https://wa.me/91'+p+'?text='+encodeURIComponent(text),'_blank');else say('Saved. Add a 10 digit parent mobile to send the message.')};
+const clock=()=>new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true});
+const isToday=()=>day===new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+function arrive(s){
+ const u={['att.'+day]:1};
+ if(isToday()){const t=(s.inT||{})[day]||clock();u['inT.'+day]=t;send(s,s.name+' reached Vidya Vatika at '+t+' on '+day+'.')}
+ st(s.id).update(u).catch(fail);
+}
+function leave(s){
+ const t=(s.outT||{})[day]||clock();send(s,s.name+' left Vidya Vatika at '+t+' on '+day+'. Classes are over.');
+ st(s.id).update({['outT.'+day]:t}).catch(fail);
+}
 function editStudent(s){
  $('v').textContent='';say('');
  const n=inp('Name','text',s.name),c=inp('Class','text',s.cls||''),p=inp('Parent mobile','tel',s.phone||''),f=inp('Monthly fee ₹','number',s.fee);
@@ -96,6 +108,8 @@ function draw(){
   add(el('h3',{textContent:s.name}),el('p',{textContent:'Attendance: '+a.filter(x=>x).length+' / '+a.length+' days'}),
    el('p',{textContent:month+' fees: '+((s.fees||{})[month]!==undefined?'Paid':'Due ₹'+s.fee)}),el('h3',{textContent:'Test marks'}));
   Object.values(s.marks||{}).forEach(m=>add(row(m.d+' · '+m.t+': '+m.n+(m.o?' / '+m.o:''))));
+  add(el('h3',{textContent:'Arrival and leaving time'}));
+  Object.keys(s.inT||{}).sort().reverse().slice(0,7).forEach(d=>add(row(d+' · In '+s.inT[d]+((s.outT||{})[d]?' · Out '+s.outT[d]:''))));
   add(el('h3',{textContent:'Notes and Vatika Dosage'}));return notes();
  }
  ['Students','Attendance','Fees','Notes','Dosage','Marks'].forEach(t=>add(btn(t,()=>{tab=t;say('');draw()},t===tab?'on':'')));
@@ -106,8 +120,8 @@ function draw(){
  }
  if(tab==='Attendance'){
   const d=inp('Date','date',day);d.onchange=()=>{day=d.value||local;draw()};add(d);
-  S.forEach(s=>{const v=(s.att||{})[day],set=x=>st(s.id).update({['att.'+day]:x}).catch(fail);
-   add(row(s.name,btn('Present',()=>set(1),v===1?'on':''),btn('Absent',()=>set(0),v===0?'red':''),...(v===0?wa(s,s.name+' was absent on '+day+'. - Vidya Vatika'):[])))});
+  S.forEach(s=>{const v=(s.att||{})[day],set=x=>{const del=firebase.firestore.FieldValue.delete();st(s.id).update({['att.'+day]:x,['inT.'+day]:del,['outT.'+day]:del}).catch(fail)};
+   add(row(s.name,btn('Present',()=>arrive(s),v===1?'on':''),btn('Absent',()=>set(0),v===0?'red':''),...(v===1&&isToday()?[btn((s.outT||{})[day]?'Left '+s.outT[day]:'Left',()=>leave(s),(s.outT||{})[day]?'on':'')]:[]),...(v===0?wa(s,s.name+' was absent on '+day+'. - Vidya Vatika'):[])))});
  }
  if(tab==='Fees'){
   const m=inp('Month','month',month);m.onchange=()=>{month=m.value||local.slice(0,7);draw()};add(m);
