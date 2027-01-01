@@ -44,6 +44,12 @@ const inp=(ph,type='text',value='')=>el('input',{placeholder:ph,type,value});
 const row=(t,...k)=>el('div',{className:'row'},el('span',{textContent:t}),...k);
 const sure=(f)=>{const b=btn('Delete',()=>b.textContent==='Sure?'?f():b.textContent='Sure?');return b};
 const st=id=>db.collection('students').doc(id);
+const wa=(s,text)=>{const p=String(s.phone||'').replace(/\D/g,'').slice(-10);return p.length===10?[el('button',{textContent:'WhatsApp',onclick:()=>window.open('https://wa.me/91'+p+'?text='+encodeURIComponent(text),'_blank')})]:[]};
+function editStudent(s){
+ $('v').textContent='';say('');
+ const n=inp('Name','text',s.name),c=inp('Class','text',s.cls||''),p=inp('Parent mobile','tel',s.phone||''),f=inp('Monthly fee ₹','number',s.fee);
+ add(el('h3',{textContent:'Edit '+s.name}),n,c,p,f,btn('Save changes',()=>{if(!n.value.trim())return say('Enter the name.');st(s.id).update({name:n.value.trim(),cls:c.value,phone:p.value,fee:+f.value||0}).then(()=>{draw();say('Saved.')},fail)},'on'),btn('Cancel',draw));
+}
 
 auth.onAuthStateChanged(u=>{
  stops.forEach(f=>f());stops=[];S=[];N=[];say('');
@@ -95,17 +101,17 @@ function draw(){
  if(tab==='Students'){
   const f=[inp('Name'),inp('Class'),inp('Parent mobile','tel'),inp('Monthly fee ₹','number'),inp('Student ID, e.g. ravi01'),inp('Password (6+)')];
   add(...f,btn('Add student',()=>newStudent(...f),'on'));
-  S.forEach(s=>add(row(s.name+' ('+s.user+')',sure(()=>st(s.id).delete().catch(fail)))));
+  S.forEach(s=>add(row(s.name+' ('+s.user+')',btn('Edit',()=>editStudent(s)),sure(()=>st(s.id).delete().catch(fail)))));
  }
  if(tab==='Attendance'){
   const d=inp('Date','date',day);d.onchange=()=>{day=d.value||local;draw()};add(d);
   S.forEach(s=>{const v=(s.att||{})[day],set=x=>st(s.id).update({['att.'+day]:x}).catch(fail);
-   add(row(s.name,btn('Present',()=>set(1),v===1?'on':''),btn('Absent',()=>set(0),v===0?'on':'')))});
+   add(row(s.name,btn('Present',()=>set(1),v===1?'on':''),btn('Absent',()=>set(0),v===0?'on':''),...(v===0?wa(s,s.name+' was absent on '+day+'. - Vidya Vatika'):[])))});
  }
  if(tab==='Fees'){
   const m=inp('Month','month',month);m.onchange=()=>{month=m.value||local.slice(0,7);draw()};add(m);
   S.forEach(s=>{const ok=(s.fees||{})[month]!==undefined;
-   add(row(s.name+' ₹'+s.fee,btn(ok?'Paid':'Due',()=>st(s.id).update({['fees.'+month]:ok?firebase.firestore.FieldValue.delete():s.fee}).catch(fail),ok?'on':'')))});
+   add(row(s.name+' ₹'+s.fee,btn(ok?'Paid':'Due',()=>st(s.id).update({['fees.'+month]:ok?firebase.firestore.FieldValue.delete():s.fee}).catch(fail),ok?'on':''),...(ok?[]:wa(s,'Hello, the fee of ₹'+s.fee+' for '+s.name+' for '+month+' is due. - Vidya Vatika'))))});
  }
  if(tab==='Notes'||tab==='Dosage'){
   const t=el('textarea',{rows:4,placeholder:'Write here'});
