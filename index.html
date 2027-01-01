@@ -13,7 +13,7 @@ main{max-width:560px;margin:auto;padding:14px}
 h1{color:#1f6b3a;border-bottom:4px solid #f2b01e;margin:0 0 10px}
 h3{margin:16px 0 4px}
 button,input,textarea{font:inherit;box-sizing:border-box;background:#fff;color:#17301f;border:1px solid #9bb592;border-radius:8px;padding:9px;margin:3px}
-input,textarea{width:100%;margin:3px 0}
+input,textarea,select{width:100%;margin:3px 0}
 .on{background:#1f6b3a;color:#fff}
 button.red{background:#c62828;color:#fff}
 .row{flex-wrap:wrap;display:flex;align-items:center;gap:6px;border-bottom:1px solid #cbd9c4;padding:8px 0}
@@ -72,7 +72,7 @@ auth.onAuthStateChanged(u=>{
  stops.push(teacher
   ?db.collection('students').onSnapshot(q=>got(q.docs.map(d=>({id:d.id,...d.data()}))),fail)
   :st(u.uid).onSnapshot(d=>got(d.exists?[{id:d.id,...d.data()}]:[]),fail));
- stops.push(db.collection('notes').orderBy('ts','desc').limit(30).onSnapshot(q=>{N=q.docs.map(d=>({id:d.id,...d.data()}));draw()},fail));
+ stops.push(db.collection('notes').orderBy('ts','desc').limit(100).onSnapshot(q=>{N=q.docs.map(d=>({id:d.id,...d.data()}));draw()},fail));
 });
 
 function login(){
@@ -94,8 +94,22 @@ async function newStudent(n,c,p,f,id,pw){
  }catch(e){fail(e)}
 }
 
+let klass='';const picked={};
+const norm=c=>String(c||'').toLowerCase().replace(/class|\s/g,'').replace(/(\d)(st|nd|rd|th)/,'$1');
+const L=()=>S.filter(s=>!klass||norm(s.cls)===klass);
+function classPicker(){
+ const q=el('select',{},el('option',{value:'',textContent:'All classes'}),...[...new Set(S.map(s=>norm(s.cls)).filter(x=>x))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map(c=>el('option',{value:c,textContent:'Class '+c})));
+ q.value=klass;q.onchange=()=>{klass=q.value;draw()};add(q);
+}
+function quiz(x){
+ const p=picked[x.id];
+ add(row(x.d+' · Quiz\n'+x.t,...(teacher?[sure(()=>db.collection('notes').doc(x.id).delete().catch(fail))]:[])));
+ x.o.forEach((o,i)=>add(btn(o,()=>{picked[x.id]=i;draw()},p===undefined?'':i===x.a?'on':i===p?'red':'')));
+ if(p!==undefined)add(el('p',{textContent:p===x.a?'Correct!':'Not correct. Answer: '+x.o[x.a]}));
+}
 function notes(kind){
- N.filter(x=>!kind||x.kind===kind).forEach(x=>add(row(x.d+' · '+x.kind+'\n'+x.t,...(teacher?[sure(()=>db.collection('notes').doc(x.id).delete().catch(fail))]:[]))));
+ const c=teacher?klass:norm((S[0]||{}).cls);
+ N.filter(x=>(!kind||x.kind===kind)&&(!x.cls||x.cls===c||(teacher&&!c))).forEach(x=>x.kind==='Quiz'?quiz(x):add(row(x.d+' · '+x.kind+(x.cls?' · Class '+x.cls:'')+'\n'+x.t,...(teacher?[sure(()=>db.collection('notes').doc(x.id).delete().catch(fail))]:[]))));
 }
 
 function draw(){
@@ -110,9 +124,10 @@ function draw(){
   Object.values(s.marks||{}).forEach(m=>add(row(m.d+' · '+m.t+': '+m.n+(m.o?' / '+m.o:''))));
   add(el('h3',{textContent:'Arrival and leaving time'}));
   Object.keys(s.inT||{}).sort().reverse().slice(0,7).forEach(d=>add(row(d+' · In '+s.inT[d]+((s.outT||{})[d]?' · Out '+s.outT[d]:''))));
-  add(el('h3',{textContent:'Notes and Vatika Dosage'}));return notes();
+  add(el('h3',{textContent:'Notes, Quiz and Timetable'}));return notes();
  }
- ['Students','Attendance','Fees','Notes','Dosage','Marks'].forEach(t=>add(btn(t,()=>{tab=t;say('');draw()},t===tab?'on':'')));
+ ['Students','Attendance','Fees','Notes','Dosage','Marks','Timetable'].forEach(t=>add(btn(t,()=>{tab=t;say('');draw()},t===tab?'on':'')));
+ if(tab!=='Students')classPicker();
  if(tab==='Students'){
   const f=[inp('Name'),inp('Class'),inp('Parent mobile','tel'),inp('Monthly fee ₹','number'),inp('Student ID, e.g. ravi01'),inp('Password (6+)')];
   add(...f,btn('Add student',()=>newStudent(...f),'on'));
@@ -120,21 +135,32 @@ function draw(){
  }
  if(tab==='Attendance'){
   const d=inp('Date','date',day);d.onchange=()=>{day=d.value||local;draw()};add(d);
-  S.forEach(s=>{const v=(s.att||{})[day],set=x=>{const del=firebase.firestore.FieldValue.delete();st(s.id).update({['att.'+day]:x,['inT.'+day]:del,['outT.'+day]:del}).catch(fail)};
+  L().forEach(s=>{const v=(s.att||{})[day],set=x=>{const del=firebase.firestore.FieldValue.delete();st(s.id).update({['att.'+day]:x,['inT.'+day]:del,['outT.'+day]:del}).catch(fail)};
    add(row(s.name,btn('Present',()=>arrive(s),v===1?'on':''),btn('Absent',()=>set(0),v===0?'red':''),...(v===1&&isToday()?[btn((s.outT||{})[day]?'Left '+s.outT[day]:'Left',()=>leave(s),(s.outT||{})[day]?'on':'')]:[]),...(v===0?wa(s,s.name+' was absent on '+day+'. - Vidya Vatika'):[])))});
  }
  if(tab==='Fees'){
   const m=inp('Month','month',month);m.onchange=()=>{month=m.value||local.slice(0,7);draw()};add(m);
-  S.forEach(s=>{const ok=(s.fees||{})[month]!==undefined;
-   add(row(s.name+' ₹'+s.fee,btn(ok?'Paid':'Due',()=>st(s.id).update({['fees.'+month]:ok?firebase.firestore.FieldValue.delete():s.fee}).catch(fail),ok?'on':'red'),...(ok?[]:wa(s,'Hello, the fee of ₹'+s.fee+' for '+s.name+' for '+month+' is due. - Vidya Vatika'))))});
+  const paid=s=>(s.fees||{})[month];
+  add(el('h3',{textContent:'Collected ₹'+L().reduce((a,s)=>a+(+paid(s)||0),0)+' · Due ₹'+L().reduce((a,s)=>a+(paid(s)===undefined?+s.fee||0:0),0)}));
+  L().forEach(s=>{const ok=(s.fees||{})[month]!==undefined;
+   add(row(s.name+' ₹'+s.fee,btn(ok?'Paid':'Due',()=>st(s.id).update({['fees.'+month]:ok?firebase.firestore.FieldValue.delete():s.fee}).catch(fail),ok?'on':'red'),...(ok?wa(s,'Received ₹'+s.fees[month]+' fee for '+s.name+' for '+month+'. Thank you. - Vidya Vatika').map(b=>(b.textContent='Receipt',b)):wa(s,'Hello, the fee of ₹'+s.fee+' for '+s.name+' for '+month+' is due. - Vidya Vatika'))))});
  }
- if(tab==='Notes'||tab==='Dosage'){
+ if(tab==='Notes'||tab==='Dosage'||tab==='Timetable'){
   const t=el('textarea',{rows:4,placeholder:'Write here'});
-  add(t,btn('Send to all',()=>{if(t.value.trim())db.collection('notes').add({t:t.value.trim(),kind:tab,d:local,ts:Date.now()}).catch(fail)},'on'));
+  add(t,btn('Send to '+(klass?'Class '+klass:'all'),()=>{if(t.value.trim())db.collection('notes').add({t:t.value.trim(),kind:tab,cls:klass,d:local,ts:Date.now()}).catch(fail)},'on'));
+  if(tab==='Dosage'){
+   const q=inp('Quiz question'),o=[1,2,3,4].map(i=>inp('Option '+i)),a=inp('Correct option number (1-4)','number');
+   add(el('h3',{textContent:'New quiz'}),q,...o,a,btn('Send quiz',()=>{
+    const v=o.map(x=>x.value.trim()),n=+a.value;
+    if(!q.value.trim()||v.some(x=>!x)||![1,2,3,4].includes(n))return say('Fill the question, 4 options and the correct number.');
+    db.collection('notes').add({t:q.value.trim(),o:v,a:n-1,kind:'Quiz',cls:klass,d:local,ts:Date.now()}).then(()=>say('Quiz sent.'),fail);
+   },'on'));
+   notes('Quiz');
+  }
   notes(tab);
  }
  if(tab==='Marks'){
-  const t=inp('Test name'),o=inp('Full marks','number'),b=S.map(s=>[s,inp(s.name+' marks','number')]);
+  const t=inp('Test name'),o=inp('Full marks','number'),b=L().map(s=>[s,inp(s.name+' marks','number')]);
   add(t,o,...b.map(x=>x[1]),btn('Save marks',()=>{
    if(!t.value.trim())return say('Enter the test name.');
    if(b.some(x=>x[1].value!==''&&(+x[1].value<0||(o.value&&+x[1].value>+o.value))))return say('Marks must be between 0 and full marks.');
@@ -142,7 +168,7 @@ function draw(){
    b.filter(x=>x[1].value!=='').forEach(([s,i])=>w.update(st(s.id),{['marks.'+k]:{t:t.value.trim(),o:o.value,n:i.value,d:local}}));
    w.commit().then(()=>say('Marks saved.'),fail);
   },'on'));
-  S.forEach(s=>Object.entries(s.marks||{}).forEach(([k,m])=>add(row(s.name+' · '+m.t+': '+m.n+(m.o?' / '+m.o:''),sure(()=>st(s.id).update({['marks.'+k]:firebase.firestore.FieldValue.delete()}).catch(fail))))));
+  L().forEach(s=>Object.entries(s.marks||{}).forEach(([k,m])=>add(row(s.name+' · '+m.t+': '+m.n+(m.o?' / '+m.o:''),sure(()=>st(s.id).update({['marks.'+k]:firebase.firestore.FieldValue.delete()}).catch(fail))))));
  }
 }
 </script>
