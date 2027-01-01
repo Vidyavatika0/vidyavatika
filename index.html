@@ -15,6 +15,7 @@ h3{margin:16px 0 4px}
 button,input,textarea{font:inherit;box-sizing:border-box;background:#fff;color:#17301f;border:1px solid #9bb592;border-radius:8px;padding:9px;margin:3px}
 input,textarea{width:100%;margin:3px 0}
 .on{background:#1f6b3a;color:#fff}
+button.red{background:#c62828;color:#fff}
 .row{display:flex;align-items:center;gap:6px;border-bottom:1px solid #cbd9c4;padding:8px 0}
 .row span{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
@@ -106,12 +107,12 @@ function draw(){
  if(tab==='Attendance'){
   const d=inp('Date','date',day);d.onchange=()=>{day=d.value||local;draw()};add(d);
   S.forEach(s=>{const v=(s.att||{})[day],set=x=>st(s.id).update({['att.'+day]:x}).catch(fail);
-   add(row(s.name,btn('Present',()=>set(1),v===1?'on':''),btn('Absent',()=>set(0),v===0?'on':''),...(v===0?wa(s,s.name+' was absent on '+day+'. - Vidya Vatika'):[])))});
+   add(row(s.name,btn('Present',()=>set(1),v===1?'on':''),btn('Absent',()=>set(0),v===0?'red':''),...(v===0?wa(s,s.name+' was absent on '+day+'. - Vidya Vatika'):[])))});
  }
  if(tab==='Fees'){
   const m=inp('Month','month',month);m.onchange=()=>{month=m.value||local.slice(0,7);draw()};add(m);
   S.forEach(s=>{const ok=(s.fees||{})[month]!==undefined;
-   add(row(s.name+' ₹'+s.fee,btn(ok?'Paid':'Due',()=>st(s.id).update({['fees.'+month]:ok?firebase.firestore.FieldValue.delete():s.fee}).catch(fail),ok?'on':''),...(ok?[]:wa(s,'Hello, the fee of ₹'+s.fee+' for '+s.name+' for '+month+' is due. - Vidya Vatika'))))});
+   add(row(s.name+' ₹'+s.fee,btn(ok?'Paid':'Due',()=>st(s.id).update({['fees.'+month]:ok?firebase.firestore.FieldValue.delete():s.fee}).catch(fail),ok?'on':'red'),...(ok?[]:wa(s,'Hello, the fee of ₹'+s.fee+' for '+s.name+' for '+month+' is due. - Vidya Vatika'))))});
  }
  if(tab==='Notes'||tab==='Dosage'){
   const t=el('textarea',{rows:4,placeholder:'Write here'});
